@@ -22,3 +22,5 @@ O armazenamento é local a cada contexto de navegação. Limpeza ou remoção do
 - Também foram verificados confirmação dupla, correção individual, retenção do XML, exportação e restauração de backup, rejeição de backup inválido e carregamento de quantidades salvas na versão anterior.
 - No iPhone físico, repetir esse roteiro pelo atalho instalado. Confirmar leituras consecutivas com a câmera, inclusive da mesma etiqueta, e exportar e restaurar um backup pelo app Arquivos. Testar a atualização com um lote salvo pela versão anterior e a reabertura em modo avião.
 - Medir o volume de XMLs que cabe no armazenamento local do aparelho com um lote representativo.
+
+- Confirmar no iPhone a leitura da etiqueta de um item com `SEM GTIN` quando o valor impresso coincide com `cProd`. A consulta digitada, a reimportação sem duplicar e a preservação do acumulado offline passaram em Edge e WebKit com dados sintéticos.

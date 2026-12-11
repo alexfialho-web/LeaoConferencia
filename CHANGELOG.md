@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — Consulta por código do produto
+
+- Itens sem EAN comercial podem ser consultados por `cProd`, preservando as quantidades e o histórico do lote.
+
 ## 2026-12-11 — Tarefa 002
 
 - Contagem acumulativa com campo vazio por consulta, alerta de excedente e retorno ao leitor.

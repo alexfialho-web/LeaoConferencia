@@ -8,6 +8,7 @@ const number = value => Number(String(value).trim().replace(',', '.'));
 const format = value => value.toLocaleString('pt-BR', {maximumFractionDigits: 4});
 const money = value => value == null ? 'Preço não cadastrado' :
   value.toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'});
+const priceFor = product => state.prices[product.ean || (valid(product.code) ? product.code : '')];
 const round = value => Number(value.toFixed(8));
 const record = value => value && typeof value === 'object' && !Array.isArray(value);
 const quantity = value => typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -23,7 +24,7 @@ function readState(data) {
   const validNotes = Object.entries(data.notes).every(([id, note]) =>
     /^\d{44}$/.test(id) && record(note) && text(note.number) &&
     (note.xml == null || text(note.xml)) && Array.isArray(note.items) && note.items.every(item =>
-      record(item) && (item.ean === '' || valid(item.ean)) && text(item.desc) && text(item.unit) &&
+      record(item) && (item.ean === '' || valid(item.ean)) && text(item.desc) && text(item.unit) && (item.cProd == null || text(item.cProd)) &&
       quantity(item.qty) && item.qty > 0 && (item.line === null || /^\d+$/.test(item.line))));
   const validExtra = Object.entries(data.extra).every(([id, item]) =>
     record(item) && valid(item.ean) && id === 'EXTRA|' + item.ean && item.id === id &&
@@ -75,12 +76,29 @@ function save(next, restoring = false) {
   }
 }
 
+const codesByNote = new WeakMap();
+
+function productCode(note, item) {
+  if (item.ean || item.cProd != null) return item.ean ? '' : item.cProd;
+  if (!note.xml) return '';
+  if (!codesByNote.has(note)) {
+    const xml = new DOMParser().parseFromString(note.xml, 'application/xml');
+    const codes = new Map();
+    for (const detail of xml.getElementsByTagNameNS('*', 'det')) {
+      const product = detail.getElementsByTagNameNS('*', 'prod')[0];
+      if (product) codes.set(detail.getAttribute('nItem'), tag(product, 'cProd'));
+    }
+    codesByNote.set(note, codes);
+  }
+  return codesByNote.get(note).get(item.line) ?? '';
+}
+
 function items() {
   const products = new Map();
   for (const [key, note] of Object.entries(state.notes)) {
     for (const p of note.items) {
       const id = p.ean ? p.ean + '|' + p.unit : 'SEM|' + key + '|' + p.line;
-      if (!products.has(id)) products.set(id, {id, ean: p.ean, desc: p.desc, unit: p.unit, expected: 0, refs: []});
+      if (!products.has(id)) products.set(id, {id, ean: p.ean, code: productCode(note, p), desc: p.desc, unit: p.unit, expected: 0, refs: []});
       const item = products.get(id);
       item.expected = round(item.expected + p.qty);
       item.refs.push(note.number);
@@ -131,7 +149,7 @@ function render() {
     const article = element('article', '');
     const amount = p.balance > 0 ? 'Faltam ' + format(p.balance) :
       p.balance < 0 ? 'Excedente de ' + format(-p.balance) : 'Conferido';
-    article.append(element('strong', p.desc), element('p', (p.ean || 'Sem EAN') + ' • ' + amount + ' ' + p.unit),
+    article.append(element('strong', p.desc), element('p', (p.ean || (p.code ? 'Cód. produto ' + p.code : 'Sem EAN')) + ' • ' + amount + ' ' + p.unit),
       button('Conferir', () => show(p)));
     $('list').append(article);
   }
@@ -142,7 +160,7 @@ function render() {
     const entry = state.history[i];
     const row = element('article', '');
     const date = new Date(entry.at).toLocaleString('pt-BR');
-    row.append(element('div', date + ' • ' + (entry.ean || 'Sem EAN') + ' • ' + entry.desc + ' • ' + format(entry.qty)));
+    row.append(element('div', date + ' • ' + (entry.ean || (entry.code ? 'Cód. produto ' + entry.code : 'Sem EAN')) + ' • ' + entry.desc + ' • ' + format(entry.qty)));
     if (entry.undoneAt) row.append(element('small', 'Desfeita em ' + new Date(entry.undoneAt).toLocaleString('pt-BR')));
     else row.append(button('Corrigir', () => correct(i)));
     for (const change of entry.corrections ?? []) {
@@ -199,7 +217,7 @@ $('txt').onchange = async () => {
     if (!Object.keys(prices).length) throw Error('Nenhum preço válido. Use EAN;preço em reais.');
     if (save({...state, prices})) {
       render();
-      if (current) $('price').textContent = money(state.prices[current.ean]);
+      if (current) $('price').textContent = money(priceFor(current));
       message('Preços importados. Linhas ignoradas: ' + ignored);
     }
   } catch (error) {
@@ -238,7 +256,7 @@ $('xml').onchange = async () => {
         const line = d.getAttribute('nItem');
         if (!quantity(qty) || qty <= 0 || !unit || !/^\d+$/.test(line)) throw Error('Item, quantidade ou unidade inválida');
         const ean = tag(p, 'cEAN');
-        entries.push({ean: valid(ean) ? ean : '', desc: tag(p, 'xProd'), qty, unit, line, eanTrib: tag(p, 'cEANTrib')});
+        entries.push({ean: valid(ean) ? ean : '', desc: tag(p, 'xProd'), qty, unit, line, eanTrib: tag(p, 'cEANTrib'), cProd: tag(p, 'cProd')});
       }
       if (!entries.length) throw Error('Sem itens');
       imported.set(id, {number: tag(inf, 'nNF'), items: entries, xml});
@@ -274,9 +292,9 @@ function show(product) {
   current = product;
   $('scanStatus').textContent = '';
   $('product').hidden = false;
-  $('ean').value = product.ean;
+  $('ean').value = product.ean || product.code || '';
   $('desc').textContent = product.desc;
-  $('price').textContent = money(state.prices[product.ean]);
+  $('price').textContent = money(priceFor(product));
   $('qty').value = '';
   updateProduct();
   $('product').scrollIntoView({block: 'nearest'});
@@ -292,15 +310,16 @@ function closeProduct() {
 
 function lookup() {
   const ean = $('ean').value.trim();
-  if (!valid(ean)) return alert('Informe um EAN válido em formato numérico.');
-  const matches = totals(items()).filter(p => p.ean === ean);
+  if (!ean) return alert('Informe o EAN ou o código do produto.');
+  const matches = totals(items()).filter(p => p.ean === ean || p.code === ean);
   if (matches.length === 1) return show(matches[0]);
   if (matches.length > 1) {
-    const choice = prompt('Este EAN aparece em mais de uma unidade. Escolha uma opção:\n' +
+    const choice = prompt('O código corresponde a mais de um item. Escolha uma opção:\n' +
       matches.map((p, i) => (i + 1) + ' — ' + p.unit + ' — ' + p.desc).join('\n'));
     if (matches[Number(choice) - 1]) show(matches[Number(choice) - 1]);
     return;
   }
+  if (!valid(ean)) return alert('Código de produto não localizado no lote.');
   show({id: 'EXTRA|' + ean, ean, desc: 'Produto fora das notas', unit: 'UN', expected: 0, refs: [], located: 0, balance: 0});
 }
 
@@ -329,9 +348,9 @@ $('save').onclick = () => {
   if (!current || $('save').disabled || !quantity(qty) || qty <= 0) return;
   $('save').disabled = true;
   const product = current;
-  const {id, ean, desc} = product;
+  const {id, ean, code, desc} = product;
   const extra = id.startsWith('EXTRA|') ? {...state.extra, [id]: product} : state.extra;
-  const history = [...state.history, {id, ean, desc, at: new Date().toISOString(), qty, corrections: []}];
+  const history = [...state.history, {id, ean, code, desc, at: new Date().toISOString(), qty, corrections: []}];
   if (!save({...state, extra, history, closed: false})) return updateProduct();
   closeProduct();
   render();
@@ -434,9 +453,9 @@ $('export').onclick = () => {
     return '"' + String(safe).replace(/"/g, '""') + '"';
   };
   const filter = $('filter').value;
-  const rows = [['EAN', 'Descrição', 'Unidade', filter === 'missing' ? 'Saldo faltante' : filter === 'excess' ? 'Excedente' : 'Diferença']];
+  const rows = [['EAN', 'Código do produto', 'Descrição', 'Unidade', filter === 'missing' ? 'Saldo faltante' : filter === 'excess' ? 'Excedente' : 'Diferença']];
   for (const p of visible(totals(items()))) {
-    rows.push([p.ean, p.desc, p.unit, format(filter === 'excess' ? -p.balance : p.balance)]);
+    rows.push([p.ean, p.code ?? '', p.desc, p.unit, format(filter === 'excess' ? -p.balance : p.balance)]);
   }
   download('conferencia-' + filter + '.csv', '\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
 };

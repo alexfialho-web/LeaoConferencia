@@ -30,3 +30,7 @@ O armazenamento local tem limite por navegador. Se o lote ultrapassar esse limit
 ## Desenvolvimento
 
 Sirva a pasta por HTTP em localhost ou HTTPS. O ZXing está em `vendor/` com suas licenças. Mantenha XMLs reais, arquivos de preços, relatórios, planilhas e backups fora da árvore publicada. Use dados sintéticos nos testes. Consulte [PENDENCIAS.md](PENDENCIAS.md) para a homologação.
+
+### Itens com SEM GTIN
+
+Quando o EAN comercial estiver ausente ou inválido, consulte pelo código do produto informado no campo `cProd` da NF-e. Se o código de barras impresso tiver o mesmo valor, a leitura pela câmera também encontra o item. Para notas antigas cujo XML não foi armazenado, reimporte o arquivo para recuperar o código e manter as contagens.
