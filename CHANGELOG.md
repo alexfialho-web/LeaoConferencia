@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — Seção de arquivos recolhível
+
+- A seção de importação pode ser recolhida e mantém a preferência entre sessões. Os totais de notas e preços ficam visíveis.
+
 ## 2026-12-11 — Abertura da câmera
 
 - Restaurada a solicitação simples da câmera traseira. O app mostra o estado da permissão e oferece início manual do vídeo após autorização.

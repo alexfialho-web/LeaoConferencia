@@ -19,6 +19,8 @@ A câmera fica aberta entre contagens. Para ler novamente a mesma etiqueta, reti
 
 O aplicativo usa `cEAN`, `qCom` e `uCom`. Unidades diferentes ficam em linhas separadas. Itens sem EAN comercial podem ser conferidos pela lista. A situação fiscal da nota fica fora do escopo.
 
+Toque em **1. Carregar arquivos** para recolher ou expandir a seção. A preferência é lembrada neste dispositivo, inclusive offline.
+
 ## Backup e atualização
 
 Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O CSV contém apenas o relatório selecionado.

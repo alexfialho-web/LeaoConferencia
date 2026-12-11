@@ -141,6 +141,7 @@ function render() {
   const products = totals(items());
   $('priceCount').textContent = Object.keys(state.prices).length + ' preços carregados';
   $('noteCount').textContent = Object.keys(state.notes).length + ' notas importadas';
+  $('filesSummary').textContent = $('noteCount').textContent + ' • ' + $('priceCount').textContent;
   $('summary').textContent = products.length + ' itens • ' +
     products.filter(p => p.balance > 0).length + ' faltantes • ' +
     products.filter(p => p.balance < 0).length + ' excedentes' + (state.closed ? ' • Lote encerrado' : '');
@@ -606,6 +607,20 @@ $('restore').onchange = async () => {
     }
   } catch (error) {
     message('Falha ao restaurar. ' + error.message);
+  }
+};
+
+const filesPreference = 'leao-conf-arquivos-recolhidos';
+try {
+  $('files').open = localStorage.getItem(filesPreference) !== '1';
+} catch {
+  // A seção continua disponível se o navegador bloquear a preferência.
+}
+$('files').ontoggle = () => {
+  try {
+    localStorage.setItem(filesPreference, $('files').open ? '0' : '1');
+  } catch {
+    // A seção ainda pode ser aberta ou fechada nesta sessão.
   }
 };
 
