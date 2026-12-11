@@ -4,7 +4,7 @@ PWA de conferência de mercadorias por NF-e para iPhone. O aplicativo processa o
 
 ## Instalação
 
-Abra o endereço HTTPS do GitHub Pages no Safari do iPhone. No menu de compartilhamento, selecione **Adicionar à Tela de Início**. Abra o aplicativo instalado com internet para carregar os recursos offline e autorize o uso da câmera.
+Abra o [LeaoConferencia](https://alexfialho-web.github.io/LeaoConferencia/) no Safari do iPhone. No menu de compartilhamento, selecione **Adicionar à Tela de Início**. Abra o aplicativo instalado com internet para carregar os recursos offline e autorize o uso da câmera.
 
 ## Conferência
 
