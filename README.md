@@ -37,6 +37,6 @@ Quando o EAN comercial estiver ausente ou inválido, consulte pelo código do pr
 
 ### Câmera e contagem rápida
 
-Centralize um código no quadro da câmera. A câmera traseira é preferida e o app solicita resolução ideal de 1280 × 720. O foco contínuo e a lanterna dependem dos controles que o navegador disponibiliza. Se a leitura ao vivo estiver difícil, use **Ler foto** para selecionar uma imagem nítida da etiqueta.
+Centralize um código no quadro da câmera. O app prioriza a câmera traseira. Se a permissão for concedida e a imagem continuar parada, toque em **Iniciar vídeo**. A lanterna aparece quando o navegador disponibiliza o controle. Se a leitura ao vivo estiver difícil, use **Ler foto** para selecionar uma imagem nítida da etiqueta.
 
 As teclas **+1**, **+5** e **+10** preenchem a quantidade em mãos. Toque em **Confirmar quantidade** para salvar. A barra superior mostra a última contagem ativa e o preço de venda. Lançamentos novos guardam o preço disponível no momento da confirmação.

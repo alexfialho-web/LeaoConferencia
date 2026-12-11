@@ -444,7 +444,10 @@ function stop() {
   controls?.stop();
   stream?.getTracks().forEach(track => track.stop());
   controls = stream = null;
+  $('video').pause();
   $('video').srcObject = null;
+  $('resumeVideo').hidden = true;
+  $('resumeVideo').onclick = null;
   $('camera').hidden = true;
   $('torch').hidden = true;
   $('torch').setAttribute('aria-pressed', 'false');
@@ -454,52 +457,96 @@ function stop() {
   lastScan = '';
 }
 
+
+function cameraError(error) {
+  switch (error?.name) {
+    case 'NotAllowedError':
+      return 'O navegador bloqueou a câmera. Confira a permissão do site ou tente abrir pelo Safari.';
+    case 'NotReadableError':
+    case 'AbortError':
+      return 'O iPhone não conseguiu iniciar a câmera. Feche outros apps que estejam usando a câmera e tente novamente.';
+    case 'NotFoundError':
+      return 'O navegador não encontrou uma câmera disponível.';
+    default:
+      return 'Não foi possível abrir a câmera. ' + (error?.message || 'Tente novamente ou use Ler foto.');
+  }
+}
+
+function onBarcode(attempt, result) {
+  if (attempt !== scanAttempt || !result) return;
+  const ean = barcode(result);
+  if (!ean) return;
+  const now = Date.now();
+  const repeated = ean === lastScan && now - lastSeen < 900;
+  lastScan = ean;
+  lastSeen = now;
+  if (current || repeated) return;
+  $('ean').value = ean;
+  lookup();
+  if (current) cameraMessage('Código lido. Informe a quantidade em mãos.');
+}
+
+function configureTorch(track) {
+  try {
+    $('torch').hidden = !track?.getCapabilities?.()?.torch;
+  } catch {
+    $('torch').hidden = true;
+  }
+}
+
+function startPreview(reader, attempt) {
+  const video = $('video');
+  const resume = $('resumeVideo');
+  const play = async () => {
+    try {
+      await video.play();
+      if (attempt !== scanAttempt || controls) return;
+      controls = reader.scan(video, result => onBarcode(attempt, result));
+      resume.hidden = true;
+      cameraMessage('Centralize um único código no quadro e aproxime até ficar nítido.');
+      configureTorch(stream?.getVideoTracks()[0]);
+    } catch {
+      if (attempt === scanAttempt && !controls) {
+        cameraMessage('Câmera autorizada. Toque em Iniciar vídeo para mostrar a imagem.');
+        resume.hidden = false;
+      }
+    }
+  };
+  resume.onclick = play;
+  resume.hidden = false;
+  cameraMessage('Câmera autorizada. Iniciando vídeo…');
+  void play();
+}
+
 $('stop').onclick = stop;
 $('scan').onclick = async () => {
   stop();
   const attempt = scanAttempt;
   $('scan').disabled = true;
   $('stop').hidden = false;
+  cameraMessage('Solicitando acesso à câmera…');
   try {
-    if (!navigator.mediaDevices?.getUserMedia) throw Error('A câmera exige HTTPS e acesso ao dispositivo.');
+    if (!navigator.mediaDevices?.getUserMedia) throw Error('Abra o aplicativo pelo Safari em HTTPS.');
+    if (!window.ZXingBrowser) throw Error('O leitor não carregou. Reabra o aplicativo com internet.');
     const reader = scannerReader();
-    cameraMessage('Abrindo câmera…');
-    const media = await navigator.mediaDevices.getUserMedia({audio: false, video: {
-      facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}
-    }});
+    const media = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: {facingMode: {ideal: 'environment'}}
+    });
     if (attempt !== scanAttempt) {
       media.getTracks().forEach(track => track.stop());
       return;
     }
     stream = media;
     const video = $('video');
-    const track = media.getVideoTracks()[0];
-    const capabilities = track?.getCapabilities?.();
-    $('torch').hidden = !capabilities?.torch;
-    if (capabilities?.focusMode?.includes('continuous')) {
-      track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
-    }
+    video.muted = true;
+    video.playsInline = true;
     $('camera').hidden = false;
-    cameraMessage('Centralize um único código no quadro e aproxime até ficar nítido.');
-    const active = await reader.decodeFromStream(media, video, result => {
-      if (attempt !== scanAttempt || !result) return;
-      const ean = barcode(result);
-      if (!ean) return;
-      const now = Date.now();
-      const repeated = ean === lastScan && now - lastSeen < 900;
-      lastScan = ean;
-      lastSeen = now;
-      if (current || repeated) return;
-      $('ean').value = ean;
-      lookup();
-      if (current) cameraMessage('Código lido. Informe a quantidade em mãos.');
-    });
-    if (attempt === scanAttempt) controls = active;
-    else active.stop();
+    video.srcObject = media;
+    startPreview(reader, attempt);
   } catch (error) {
     if (attempt === scanAttempt) {
       stop();
-      alert(error.message);
+      cameraMessage(cameraError(error));
     }
   }
 };

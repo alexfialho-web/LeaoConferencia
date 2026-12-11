@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-11 — Abertura da câmera
+
+- Restaurada a solicitação simples da câmera traseira. O app mostra o estado da permissão e oferece início manual do vídeo após autorização.
+
 ## 2026-12-11 — Leitura e contagem rápida
 
 - Barra fixa com último item, quantidade e preço de venda.

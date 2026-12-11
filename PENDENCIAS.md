@@ -29,3 +29,5 @@ O armazenamento é local a cada contexto de navegação. Limpeza ou remoção do
 
 - Edge e WebKit passaram na leitura de imagens sintéticas EAN-8, EAN-13 e ITF-14 offline, nos atalhos, no desfazimento e na persistência da barra superior. O Edge leu vídeo sintético sem preencher ou confirmar a quantidade automaticamente.
 - No iPhone 16, testar pelo Safari e pelo atalho instalado com etiquetas pequenas, curvas, reflexivas e em baixa luz. Registrar distância, tempo de leitura e disponibilidade de foco e lanterna, além da leitura por foto pelo seletor do iOS.
+
+- Revalidar a abertura da câmera no iPhone 16 após autorização. No Edge, simulei bloqueio da reprodução automática e confirmei que **Iniciar vídeo** recupera a prévia e a leitura.
