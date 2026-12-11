@@ -1,0 +1,29 @@
+const CACHE = 'leao-conferencia-v2';
+const ASSETS = ['./', './index.html', './manifest.json', './icon.png', './vendor/zxing-browser.min.js'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(self.clients.claim());
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  const url = new URL(request.url);
+  const scope = self.registration.scope;
+  if (request.method !== 'GET' || !url.href.startsWith(scope)) return;
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    if (request.mode === 'navigate') {
+      try {
+        return await fetch(request);
+      } catch {
+        return cache.match(new URL('./index.html', scope));
+      }
+    }
+    return (await cache.match(request)) || fetch(request);
+  })());
+});

@@ -1,0 +1,15 @@
+# Dados comerciais
+*.[xX][mM][lL]
+*.[tT][xX][tT]
+!/LEIA-ME.txt
+*.[cC][sS][vV]
+*.xlsx
+*.xls
+*.zip
+*.json
+!/manifest.json
+.env*
+/dados/
+/importacoes/
+/exportacoes/
+/node_modules/
