@@ -24,3 +24,8 @@ O armazenamento é local a cada contexto de navegação. Limpeza ou remoção do
 - Medir o volume de XMLs que cabe no armazenamento local do aparelho com um lote representativo.
 
 - Confirmar no iPhone a leitura da etiqueta de um item com `SEM GTIN` quando o valor impresso coincide com `cProd`. A consulta digitada, a reimportação sem duplicar e a preservação do acumulado offline passaram em Edge e WebKit com dados sintéticos.
+
+## Câmera e contagem rápida
+
+- Edge e WebKit passaram na leitura de imagens sintéticas EAN-8, EAN-13 e ITF-14 offline, nos atalhos, no desfazimento e na persistência da barra superior. O Edge leu vídeo sintético sem preencher ou confirmar a quantidade automaticamente.
+- No iPhone 16, testar pelo Safari e pelo atalho instalado com etiquetas pequenas, curvas, reflexivas e em baixa luz. Registrar distância, tempo de leitura e disponibilidade de foco e lanterna, além da leitura por foto pelo seletor do iOS.

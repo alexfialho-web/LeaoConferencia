@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-11 — Leitura e contagem rápida
+
+- Barra fixa com último item, quantidade e preço de venda.
+- Atalhos de quantidade com confirmação e teclado sob demanda.
+- Guia da câmera, resolução preferida, foco contínuo e lanterna conforme suporte. Alternativa de leitura por foto offline.
+
 ## 2026-12-11 — Consulta por código do produto
 
 - Itens sem EAN comercial podem ser consultados por `cProd`, preservando as quantidades e o histórico do lote.

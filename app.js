@@ -34,7 +34,7 @@ function readState(data) {
   const validHistory = Array.isArray(history) && history.every(entry =>
     record(entry) && identifier(entry.id) && timestamp(entry.at) && quantity(entry.qty) && entry.qty > 0 &&
     (entry.ean === '' || valid(entry.ean)) && text(entry.desc) &&
-    (entry.undoneAt == null || timestamp(entry.undoneAt)) &&
+    (entry.pv == null || quantity(entry.pv)) && (entry.undoneAt == null || timestamp(entry.undoneAt)) &&
     (entry.corrections == null || Array.isArray(entry.corrections) &&
       entry.corrections.every(change => record(change) && timestamp(change.at) && quantity(change.previous) && change.previous > 0)));
   if (!validPrices || !validNotes || !validExtra || !validCounts || !validHistory) {
@@ -154,6 +154,13 @@ function render() {
     $('list').append(article);
   }
   const last = state.history.findLastIndex(entry => !entry.undoneAt);
+  const entry = state.history[last];
+  $('lastItem').hidden = !entry;
+  if (entry) {
+    $('lastProduct').textContent = entry.desc + ' × ' + format(entry.qty);
+    $('lastProduct').title = entry.desc;
+    $('lastPrice').textContent = entry.pv === undefined ? money(priceFor(entry)) : money(entry.pv);
+  }
   $('undo').disabled = last < 0;
   $('history').replaceChildren();
   for (let i = state.history.length - 1; i >= 0; i--) {
@@ -298,7 +305,7 @@ function show(product) {
   $('qty').value = '';
   updateProduct();
   $('product').scrollIntoView({block: 'nearest'});
-  $('qty').focus();
+  $('quickQty').querySelector('button').focus({preventScroll: true});
 }
 
 function closeProduct() {
@@ -343,20 +350,29 @@ function announceExcess(id) {
 $('lookup').onclick = lookup;
 $('ean').onkeydown = event => { if (event.key === 'Enter') lookup(); };
 $('qty').oninput = updateProduct;
+$('quickQty').onclick = event => {
+  const step = Number(event.target.closest('button')?.dataset.step);
+  if (!current || !step) return;
+  const value = $('qty').valueAsNumber;
+  $('qty').value = round((quantity(value) ? value : 0) + step);
+  updateProduct();
+};
 $('save').onclick = () => {
   const qty = $('qty').valueAsNumber;
   if (!current || $('save').disabled || !quantity(qty) || qty <= 0) return;
   $('save').disabled = true;
   const product = current;
   const {id, ean, code, desc} = product;
+  const pv = priceFor(product) ?? null;
   const extra = id.startsWith('EXTRA|') ? {...state.extra, [id]: product} : state.extra;
-  const history = [...state.history, {id, ean, code, desc, at: new Date().toISOString(), qty, corrections: []}];
+  const history = [...state.history, {id, ean, code, desc, pv, at: new Date().toISOString(), qty, corrections: []}];
   if (!save({...state, extra, history, closed: false})) return updateProduct();
   closeProduct();
   render();
   announceExcess(id);
   if (stream) {
-    $('video').scrollIntoView({block: 'nearest'});
+    cameraMessage('Aponte para o próximo código. Para repetir a etiqueta, retire-a do quadro e aponte novamente.');
+    $('camera').scrollIntoView({block: 'nearest'});
   } else {
     $('ean').focus();
   }
@@ -367,13 +383,72 @@ let controls = null;
 let scanAttempt = 0;
 let lastScan = '';
 let lastSeen = 0;
+
+function cameraMessage(message) {
+  $('cameraStatus').textContent = message;
+  $('cameraStatus').hidden = !message;
+}
+
+function scannerReader() {
+  const {BrowserMultiFormatReader, BarcodeFormat} = window.ZXingBrowser;
+  const reader = new BrowserMultiFormatReader(new Map(), {delayBetweenScanAttempts: 150, delayBetweenScanSuccess: 250});
+  reader.possibleFormats = [BarcodeFormat.EAN_8, BarcodeFormat.EAN_13, BarcodeFormat.UPC_A, BarcodeFormat.ITF];
+  return reader;
+}
+
+function barcode(result) {
+  const code = result.getText();
+  return valid(code) && (result.getBarcodeFormat() !== window.ZXingBrowser.BarcodeFormat.ITF || code.length === 14) ? code : '';
+}
+
+$('openPhoto').onclick = () => $('photo').click();
+$('photo').onchange = async () => {
+  const file = $('photo').files[0];
+  $('photo').value = '';
+  if (!file) return;
+  stop();
+  const attempt = scanAttempt;
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    if (attempt !== scanAttempt) return;
+    const result = await scannerReader().decodeFromImageElement(image);
+    if (attempt !== scanAttempt) return;
+    const code = barcode(result);
+    if (!code) throw Error();
+    $('ean').value = code;
+    lookup();
+  } catch {
+    if (attempt === scanAttempt) cameraMessage('Código não reconhecido. Use uma foto nítida com um único código de barras.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+
+$('torch').onclick = async () => {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return;
+  const enabled = $('torch').getAttribute('aria-pressed') !== 'true';
+  try {
+    await track.applyConstraints({advanced: [{torch: enabled}]});
+    if (stream?.getVideoTracks()[0] === track) $('torch').setAttribute('aria-pressed', String(enabled));
+  } catch {
+    cameraMessage('A lanterna está indisponível neste aparelho.');
+  }
+};
+
 function stop() {
   scanAttempt++;
   controls?.stop();
   stream?.getTracks().forEach(track => track.stop());
   controls = stream = null;
   $('video').srcObject = null;
-  $('video').hidden = true;
+  $('camera').hidden = true;
+  $('torch').hidden = true;
+  $('torch').setAttribute('aria-pressed', 'false');
+  cameraMessage('');
   $('stop').hidden = true;
   $('scan').disabled = false;
   lastScan = '';
@@ -387,22 +462,29 @@ $('scan').onclick = async () => {
   $('stop').hidden = false;
   try {
     if (!navigator.mediaDevices?.getUserMedia) throw Error('A câmera exige HTTPS e acesso ao dispositivo.');
-    const {BrowserMultiFormatReader, BarcodeFormat} = window.ZXingBrowser;
-    const media = await navigator.mediaDevices.getUserMedia({audio: false, video: {facingMode: {ideal: 'environment'}}});
+    const reader = scannerReader();
+    cameraMessage('Abrindo câmera…');
+    const media = await navigator.mediaDevices.getUserMedia({audio: false, video: {
+      facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}
+    }});
     if (attempt !== scanAttempt) {
       media.getTracks().forEach(track => track.stop());
       return;
     }
     stream = media;
     const video = $('video');
-    video.hidden = false;
-    const reader = new BrowserMultiFormatReader();
+    const track = media.getVideoTracks()[0];
+    const capabilities = track?.getCapabilities?.();
+    $('torch').hidden = !capabilities?.torch;
+    if (capabilities?.focusMode?.includes('continuous')) {
+      track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(() => {});
+    }
+    $('camera').hidden = false;
+    cameraMessage('Centralize um único código no quadro e aproxime até ficar nítido.');
     const active = await reader.decodeFromStream(media, video, result => {
       if (attempt !== scanAttempt || !result) return;
-      const ean = result.getText();
-      const format = result.getBarcodeFormat();
-      if (!valid(ean) || ![BarcodeFormat.EAN_8, BarcodeFormat.EAN_13, BarcodeFormat.UPC_A, BarcodeFormat.ITF].includes(format) ||
-          (format === BarcodeFormat.ITF && ean.length !== 14)) return;
+      const ean = barcode(result);
+      if (!ean) return;
       const now = Date.now();
       const repeated = ean === lastScan && now - lastSeen < 900;
       lastScan = ean;
@@ -410,6 +492,7 @@ $('scan').onclick = async () => {
       if (current || repeated) return;
       $('ean').value = ean;
       lookup();
+      if (current) cameraMessage('Código lido. Informe a quantidade em mãos.');
     });
     if (attempt === scanAttempt) controls = active;
     else active.stop();
