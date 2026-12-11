@@ -1,23 +1,32 @@
 # LeaoConferencia
 
-PWA de conferência de mercadorias por NF-e para iPhone. O aplicativo processa os arquivos no próprio dispositivo e salva o lote no armazenamento local do navegador.
+PWA de conferência de mercadorias por NF-e para iPhone. Os arquivos e as contagens são processados e salvos no dispositivo.
 
 ## Instalação
 
-Abra o [LeaoConferencia](https://alexfialho-web.github.io/LeaoConferencia/) no Safari do iPhone. No menu de compartilhamento, selecione **Adicionar à Tela de Início**. Abra o aplicativo instalado com internet para carregar os recursos offline e autorize o uso da câmera.
+Abra o [LeaoConferencia](https://alexfialho-web.github.io/LeaoConferencia/) no Safari. No menu de compartilhamento, selecione **Adicionar à Tela de Início**. Abra o aplicativo instalado com internet para carregar os recursos offline e autorize o acesso à câmera.
 
 ## Conferência
 
-1. Importe o arquivo de preços com uma linha por produto no formato `EAN;PV`, como `00000000;5,99`.
-2. Selecione todos os XMLs de NF-e do lote no seletor. A chave identifica notas duplicadas. A consolidação usa o EAN comercial e a unidade comercial do XML.
-3. Consulte o código pela câmera ou digite-o. Informe o total localizado ou some uma quantidade à contagem anterior.
-4. Encerre o lote e exporte o filtro **Não localizados / não conferidos** em CSV. Use **Todas as pendências** para incluir divergências parciais e excedentes.
-5. Guarde a exportação antes de iniciar outro lote ou limpar os dados do navegador.
+1. Importe o arquivo de preços com uma linha por produto, como `96385074;5,99`.
+2. Selecione os XMLs de NF-e do lote. Notas com a mesma chave são identificadas como duplicadas. A consolidação usa o EAN e a unidade comerciais.
+3. Consulte pela câmera, digite o EAN ou abra o produto pela lista. Informe a quantidade que você tem em mãos e confirme. Cada contagem é somada ao acumulado e salva imediatamente.
+4. Confira o esperado, o acumulado e o saldo. A quantidade excedente aparece ao digitar e ao confirmar. Uma nova contagem pode ser feita mesmo com saldo zero.
+5. Use **Faltantes** para consultar e exportar os saldos em aberto. Use **Excedentes** para consultar e exportar o que passou da quantidade esperada.
+6. Abra **Ver contagens** para corrigir uma entrada. **Desfazer última contagem** retira o último lançamento ativo do acumulado e mantém o registro no histórico.
 
-A conferência usa `cEAN`, `qCom` e `uCom`. Unidades diferentes ficam em linhas separadas. Itens sem EAN comercial podem ser conferidos pela lista. A situação fiscal da nota fica fora do escopo.
+A câmera fica aberta entre contagens. Para ler novamente a mesma etiqueta, retire-a do enquadramento por cerca de um segundo e apresente-a outra vez. Também é possível consultar pela lista ou digitar o código.
+
+O aplicativo usa `cEAN`, `qCom` e `uCom`. Unidades diferentes ficam em linhas separadas. Itens sem EAN comercial podem ser conferidos pela lista. A situação fiscal da nota fica fora do escopo.
+
+## Backup e atualização
+
+Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O CSV contém apenas o relatório selecionado.
+
+As quantidades das versões anteriores são mantidas no acumulado. Contagens antigas sem histórico individual ficam como saldo inicial. Reimporte os XMLs antigos, se disponíveis, para completar a cópia do documento sem duplicar as quantidades.
+
+O armazenamento local tem limite por navegador. Se o lote ultrapassar esse limite, a operação é recusada e o último estado salvo fica disponível para backup. O armazenamento pode ser independente entre o Safari e a Tela de Início.
 
 ## Desenvolvimento
 
-Sirva a pasta por HTTP em localhost para testar o service worker ou por HTTPS para abrir a câmera em outro dispositivo. O ZXing está em `vendor/` com as licenças correspondentes.
-
-Mantenha XMLs reais, arquivos de preços, relatórios, planilhas, backups e quaisquer dados comerciais fora da árvore publicada. Use dados sintéticos nos testes e revise os arquivos rastreados antes de publicar. Consulte [PENDENCIAS.md](PENDENCIAS.md) para o roteiro de homologação.
+Sirva a pasta por HTTP em localhost ou HTTPS. O ZXing está em `vendor/` com suas licenças. Mantenha XMLs reais, arquivos de preços, relatórios, planilhas e backups fora da árvore publicada. Use dados sintéticos nos testes. Consulte [PENDENCIAS.md](PENDENCIAS.md) para a homologação.

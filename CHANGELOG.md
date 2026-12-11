@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-11 — Tarefa 002
+
+- Contagem acumulativa com campo vazio por consulta, alerta de excedente e retorno ao leitor.
+- Salvamento imediato do lote, incluindo XMLs importados, backup e restauração. As quantidades da versão anterior são recuperadas.
+- Histórico com data, horário, correções e desfazimento. A confirmação dupla gera um único lançamento.
+- Lista de saldos faltantes com acesso à conferência e relatório separado de excedentes.
+- Atualização do cache offline para incluir o JavaScript da conferência.
+
 ## 2026-12-11 — Tarefa 001
 
 - Preparação do protótipo PWA para publicação estática no GitHub Pages.
