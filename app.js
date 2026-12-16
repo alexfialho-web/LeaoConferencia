@@ -25,7 +25,7 @@ function readState(data) {
     /^\d{44}$/.test(id) && record(note) && text(note.number) &&
     (note.xml == null || text(note.xml)) && Array.isArray(note.items) && note.items.every(item =>
       record(item) && (item.ean === '' || valid(item.ean)) && text(item.desc) && text(item.unit) && (item.cProd == null || text(item.cProd)) &&
-      quantity(item.qty) && item.qty > 0 && (item.line === null || /^\d+$/.test(item.line))));
+      (item.notePrice == null || quantity(item.notePrice)) && quantity(item.qty) && item.qty > 0 && (item.line === null || /^\d+$/.test(item.line))));
   const validExtra = Object.entries(data.extra).every(([id, item]) =>
     record(item) && valid(item.ean) && id === 'EXTRA|' + item.ean && item.id === id &&
     text(item.desc) && text(item.unit) && item.expected === 0 && Array.isArray(item.refs) && item.refs.every(text));
@@ -76,21 +76,28 @@ function save(next, restoring = false) {
   }
 }
 
-const codesByNote = new WeakMap();
+const productsByNote = new WeakMap();
 
-function productCode(note, item) {
-  if (item.ean || item.cProd != null) return item.ean ? '' : item.cProd;
-  if (!note.xml) return '';
-  if (!codesByNote.has(note)) {
+function storedProduct(note, line) {
+  if (!note.xml) return undefined;
+  if (!productsByNote.has(note)) {
     const xml = new DOMParser().parseFromString(note.xml, 'application/xml');
-    const codes = new Map();
+    const products = new Map();
     for (const detail of xml.getElementsByTagNameNS('*', 'det')) {
       const product = detail.getElementsByTagNameNS('*', 'prod')[0];
-      if (product) codes.set(detail.getAttribute('nItem'), tag(product, 'cProd'));
+      if (product) products.set(detail.getAttribute('nItem'), product);
     }
-    codesByNote.set(note, codes);
+    productsByNote.set(note, products);
   }
-  return codesByNote.get(note).get(item.line) ?? '';
+  return productsByNote.get(note).get(line);
+}
+
+function noteUnitPrice(product, qty) {
+  if (!product) return null;
+  const unit = tag(product, 'vUnCom');
+  if (unit && quantity(Number(unit))) return Number(unit);
+  const total = tag(product, 'vProd');
+  return total && quantity(Number(total)) ? Number(total) / qty : null;
 }
 
 function itemId(key, item) {
@@ -102,10 +109,19 @@ function items() {
   for (const [key, note] of Object.entries(state.notes)) {
     for (const p of note.items) {
       const id = itemId(key, p);
-      if (!products.has(id)) products.set(id, {id, ean: p.ean, code: productCode(note, p), desc: p.desc, unit: p.unit, expected: 0, refs: []});
+      const original = p.notePrice === undefined || (!p.ean && p.cProd == null) ? storedProduct(note, p.line) : undefined;
+      if (!products.has(id)) {
+        const code = p.ean ? '' : (p.cProd ?? (original ? tag(original, 'cProd') : ''));
+        products.set(id, {id, ean: p.ean, code, desc: p.desc, unit: p.unit, expected: 0, refs: [], noteValue: 0, pricedQty: 0});
+      }
       const item = products.get(id);
       item.expected = round(item.expected + p.qty);
       item.refs.push(note.number);
+      const unitPrice = p.notePrice === undefined ? noteUnitPrice(original, p.qty) : p.notePrice;
+      if (quantity(unitPrice)) {
+        item.noteValue += unitPrice * p.qty;
+        item.pricedQty += p.qty;
+      }
     }
   }
   for (const [id, p] of Object.entries(state.extra)) products.set(id, p);
@@ -288,7 +304,7 @@ $('xml').onchange = async () => {
         const line = d.getAttribute('nItem');
         if (!quantity(qty) || qty <= 0 || !unit || !/^\d+$/.test(line)) throw Error('Item, quantidade ou unidade inválida');
         const ean = tag(p, 'cEAN');
-        entries.push({ean: valid(ean) ? ean : '', desc: tag(p, 'xProd'), qty, unit, line, eanTrib: tag(p, 'cEANTrib'), cProd: tag(p, 'cProd')});
+        entries.push({ean: valid(ean) ? ean : '', desc: tag(p, 'xProd'), qty, unit, line, eanTrib: tag(p, 'cEANTrib'), cProd: tag(p, 'cProd'), notePrice: noteUnitPrice(p, qty)});
       }
       if (!entries.length) throw Error('Sem itens');
       imported.set(id, {number: tag(inf, 'nNF'), items: entries, xml});
@@ -631,7 +647,7 @@ $('export').onclick = () => {
 };
 
 $('exportDifferences').onclick = () => {
-  const rows = [['EAN', 'Código do produto', 'Descrição', 'Unidade', 'Faltou', 'Sobrou', 'Preço de venda (R$)', 'Valor da falta (R$)', 'Valor da sobra (R$)']];
+  const rows = [['EAN', 'Código do produto', 'Descrição', 'Unidade', 'Faltou', 'Sobrou', 'Preço unitário usado (R$)', 'Valor da falta (R$)', 'Valor da sobra (R$)', 'Origem do preço']];
   let shortageCents = 0;
   let surplusCents = 0;
   let unpriced = 0;
@@ -639,13 +655,16 @@ $('exportDifferences').onclick = () => {
     if (product.balance === 0) continue;
     const shortage = Math.max(0, product.balance);
     const surplus = Math.max(0, -product.balance);
-    const price = priceFor(product);
+    const salePrice = priceFor(product);
+    const invoicePrice = product.pricedQty > 0 ? product.noteValue / product.pricedQty : null;
+    const price = salePrice ?? invoicePrice;
+    const source = salePrice != null ? 'Venda' : invoicePrice != null ? 'NF-e' : 'Sem preço';
     const cents = price == null ? 0 : Math.round(round(Math.abs(product.balance) * price) * 100 + 1e-8);
     if (price == null) unpriced++;
     if (shortage) shortageCents += cents;
     else surplusCents += cents;
     rows.push([product.ean, product.code ?? '', product.desc, product.unit, shortage, surplus,
-      price ?? '', price == null ? '' : (shortage ? cents / 100 : 0), price == null ? '' : (surplus ? cents / 100 : 0)]);
+      price ?? '', price == null ? '' : (shortage ? cents / 100 : 0), price == null ? '' : (surplus ? cents / 100 : 0), source]);
   }
   rows.push(
     ['Total valorizado', '', '', '', '', '', '', shortageCents / 100, surplusCents / 100],

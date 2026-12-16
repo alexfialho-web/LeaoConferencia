@@ -1,5 +1,9 @@
 # Changelog
 
+## Preço da nota nas divergências
+
+- O CSV usa o valor unitário da NF-e quando o preço de venda está ausente e indica a origem do valor.
+
 ## Exportação de divergências, progresso por nota e nova leitura
 
 - CSV de faltas e sobras com preço de venda, totais e saldo em reais.

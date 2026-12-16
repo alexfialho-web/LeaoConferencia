@@ -25,7 +25,7 @@ Em **Resultado da conferência**, cada nota mostra a média do percentual atendi
 
 ## Backup e atualização
 
-Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O botão **Exportar lista CSV** usa o filtro selecionado. **Exportar faltas e sobras** reúne todas as divergências, com os valores a preço de venda e o saldo final em reais (sobras menos faltas). As linhas sem preço aparecem no arquivo e ficam fora dos totais.
+Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O botão **Exportar lista CSV** usa o filtro selecionado. **Exportar faltas e sobras** reúne todas as divergências, com os valores a preço de venda e o saldo final em reais (sobras menos faltas). O relatório usa o preço de venda disponível. Na falta dele, usa o valor unitário da NF-e. Quando várias linhas do mesmo produto e unidade têm preço na nota, usa a média ponderada pelas quantidades dessas linhas. O CSV indica a origem do preço. As linhas sem valor em nenhuma fonte ficam fora dos totais. Para recuperar preços de notas antigas sem XML armazenado, reimporte o arquivo.
 
 As quantidades das versões anteriores são mantidas no acumulado. Contagens antigas sem histórico individual ficam como saldo inicial. Reimporte os XMLs antigos, se disponíveis, para completar a cópia do documento sem duplicar as quantidades.
 

@@ -1,5 +1,5 @@
-const CACHE = 'leao-conferencia-v8';
-const ASSETS = ['./', './index.html', './app.js?v=8', './manifest.json', './icon.png', './vendor/zxing-browser.min.js'];
+const CACHE = 'leao-conferencia-v9';
+const ASSETS = ['./', './index.html', './app.js?v=9', './manifest.json', './icon.png', './vendor/zxing-browser.min.js'];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
@@ -13,6 +13,7 @@ self.addEventListener('activate', event => {
     await caches.delete('leao-conferencia-v5');
     await caches.delete('leao-conferencia-v6');
     await caches.delete('leao-conferencia-v7');
+    await caches.delete('leao-conferencia-v8');
     await self.clients.claim();
   })());
 });
