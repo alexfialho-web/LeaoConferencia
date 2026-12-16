@@ -1,5 +1,11 @@
 # Changelog
 
+## Exportação de divergências, progresso por nota e nova leitura
+
+- CSV de faltas e sobras com preço de venda, totais e saldo em reais.
+- Barra de progresso por nota com base nas quantidades atendidas.
+- Botão Ler novamente para descartar o item aberto e retornar à câmera.
+
 ## 2026-12-11 — Seção de arquivos recolhível
 
 - A seção de importação pode ser recolhida e mantém a preferência entre sessões. Os totais de notas e preços ficam visíveis.

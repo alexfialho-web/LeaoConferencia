@@ -93,11 +93,15 @@ function productCode(note, item) {
   return codesByNote.get(note).get(item.line) ?? '';
 }
 
+function itemId(key, item) {
+  return item.ean ? item.ean + '|' + item.unit : 'SEM|' + key + '|' + item.line;
+}
+
 function items() {
   const products = new Map();
   for (const [key, note] of Object.entries(state.notes)) {
     for (const p of note.items) {
-      const id = p.ean ? p.ean + '|' + p.unit : 'SEM|' + key + '|' + p.line;
+      const id = itemId(key, p);
       if (!products.has(id)) products.set(id, {id, ean: p.ean, code: productCode(note, p), desc: p.desc, unit: p.unit, expected: 0, refs: []});
       const item = products.get(id);
       item.expected = round(item.expected + p.qty);
@@ -137,6 +141,25 @@ function button(label, action) {
   return node;
 }
 
+function renderNoteProgress(products) {
+  const balances = new Map(products.map(p => [p.id, Math.min(1, p.located / p.expected)]));
+  const list = $('noteProgress');
+  list.replaceChildren();
+  for (const [key, note] of Object.entries(state.notes)) {
+    if (!note.items.length) continue;
+    const progress = note.items.reduce((sum, item) => sum + (balances.get(itemId(key, item)) ?? 0), 0) / note.items.length;
+    const percent = progress === 1 ? 100 : Math.min(99.9, Math.round(progress * 1000) / 10);
+    const label = 'NF-e ' + (note.number || key.slice(-8)) + ' • ' + format(percent) + '% conferida';
+    const bar = element('progress', '');
+    bar.max = 100;
+    bar.value = percent;
+    bar.setAttribute('aria-label', label);
+    const row = element('li', '');
+    row.append(element('span', label), bar);
+    list.append(row);
+  }
+}
+
 function render() {
   const products = totals(items());
   $('priceCount').textContent = Object.keys(state.prices).length + ' preços carregados';
@@ -145,6 +168,7 @@ function render() {
   $('summary').textContent = products.length + ' itens • ' +
     products.filter(p => p.balance > 0).length + ' faltantes • ' +
     products.filter(p => p.balance < 0).length + ' excedentes' + (state.closed ? ' • Lote encerrado' : '');
+  renderNoteProgress(products);
   $('list').replaceChildren();
   for (const p of visible(products)) {
     const article = element('article', '');
@@ -347,6 +371,17 @@ function announceExcess(id) {
   $('scanStatus').textContent = product?.balance < 0 ?
     'Quantidade excedente de ' + format(-product.balance) + ' ' + product.unit + ' — ' + product.desc : '';
 }
+
+$('retryScan').onclick = () => {
+  closeProduct();
+  $('scanStatus').textContent = '';
+  if (stream) {
+    cameraMessage('Aponte para outro código. Para repetir a etiqueta, retire-a do quadro e aponte novamente.');
+    $('camera').scrollIntoView({block: 'nearest'});
+    return;
+  }
+  $('scan').click();
+};
 
 $('lookup').onclick = lookup;
 $('ean').onkeydown = event => { if (event.key === 'Enter') lookup(); };
@@ -578,18 +613,48 @@ $('reset').onclick = () => {
     render();
   }
 };
-$('export').onclick = () => {
+function downloadCsv(name, rows) {
   const cell = value => {
-    const safe = /^[\s\uFEFF]*[=+@-]/.test(String(value)) ? "'" + value : value;
-    return '"' + String(safe).replace(/"/g, '""') + '"';
+    const safe = typeof value === 'string' && /^[\s\uFEFF]*[=+@-]/.test(String(value)) ? "'" + value : value;
+    return '"' + String(typeof safe === 'number' ? safe.toLocaleString('pt-BR', {useGrouping: false, maximumFractionDigits: 8}) : safe).replace(/"/g, '""') + '"';
   };
+  download(name, '\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+}
+
+$('export').onclick = () => {
   const filter = $('filter').value;
   const rows = [['EAN', 'Código do produto', 'Descrição', 'Unidade', filter === 'missing' ? 'Saldo faltante' : filter === 'excess' ? 'Excedente' : 'Diferença']];
   for (const p of visible(totals(items()))) {
     rows.push([p.ean, p.code ?? '', p.desc, p.unit, format(filter === 'excess' ? -p.balance : p.balance)]);
   }
-  download('conferencia-' + filter + '.csv', '\uFEFF' + rows.map(row => row.map(cell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
+  downloadCsv('conferencia-' + filter + '.csv', rows);
 };
+
+$('exportDifferences').onclick = () => {
+  const rows = [['EAN', 'Código do produto', 'Descrição', 'Unidade', 'Faltou', 'Sobrou', 'Preço de venda (R$)', 'Valor da falta (R$)', 'Valor da sobra (R$)']];
+  let shortageCents = 0;
+  let surplusCents = 0;
+  let unpriced = 0;
+  for (const product of totals(items())) {
+    if (product.balance === 0) continue;
+    const shortage = Math.max(0, product.balance);
+    const surplus = Math.max(0, -product.balance);
+    const price = priceFor(product);
+    const cents = price == null ? 0 : Math.round(round(Math.abs(product.balance) * price) * 100 + 1e-8);
+    if (price == null) unpriced++;
+    if (shortage) shortageCents += cents;
+    else surplusCents += cents;
+    rows.push([product.ean, product.code ?? '', product.desc, product.unit, shortage, surplus,
+      price ?? '', price == null ? '' : (shortage ? cents / 100 : 0), price == null ? '' : (surplus ? cents / 100 : 0)]);
+  }
+  rows.push(
+    ['Total valorizado', '', '', '', '', '', '', shortageCents / 100, surplusCents / 100],
+    ['Saldo final (sobras menos faltas)', (surplusCents - shortageCents) / 100],
+    ['Linhas sem preço, excluídas dos totais', unpriced]
+  );
+  downloadCsv('conferencia-faltas-e-sobras.csv', rows);
+};
+
 $('backup').onclick = () => {
   download('backup-leao-conferencia.json', raw ?? JSON.stringify(state), 'application/json;charset=utf-8');
 };

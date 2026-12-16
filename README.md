@@ -21,9 +21,11 @@ O aplicativo usa `cEAN`, `qCom` e `uCom`. Unidades diferentes ficam em linhas se
 
 Toque em **1. Carregar arquivos** para recolher ou expandir a seção. A preferência é lembrada neste dispositivo, inclusive offline.
 
+Em **Resultado da conferência**, cada nota mostra a média do percentual atendido das suas linhas. Produtos compartilhados entre notas usam o percentual do saldo consolidado. Excedentes aparecem no relatório próprio.
+
 ## Backup e atualização
 
-Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O CSV contém apenas o relatório selecionado.
+Use **Exportar backup** para salvar o lote, a tabela de preços, os XMLs armazenados, as contagens e seu histórico. **Restaurar backup** substitui o lote do dispositivo após confirmação. Guarde o backup antes de trocar de aparelho, limpar o navegador ou iniciar um lote novo. O botão **Exportar lista CSV** usa o filtro selecionado. **Exportar faltas e sobras** reúne todas as divergências, com os valores a preço de venda e o saldo final em reais (sobras menos faltas). As linhas sem preço aparecem no arquivo e ficam fora dos totais.
 
 As quantidades das versões anteriores são mantidas no acumulado. Contagens antigas sem histórico individual ficam como saldo inicial. Reimporte os XMLs antigos, se disponíveis, para completar a cópia do documento sem duplicar as quantidades.
 
@@ -40,5 +42,7 @@ Quando o EAN comercial estiver ausente ou inválido, consulte pelo código do pr
 ### Câmera e contagem rápida
 
 Centralize um código no quadro da câmera. O app prioriza a câmera traseira. Se a permissão for concedida e a imagem continuar parada, toque em **Iniciar vídeo**. A lanterna aparece quando o navegador disponibiliza o controle. Se a leitura ao vivo estiver difícil, use **Ler foto** para selecionar uma imagem nítida da etiqueta.
+
+Se a câmera ler o item errado, toque em **Ler novamente** para descartar a leitura e apontar para a etiqueta correta.
 
 As teclas **+1**, **+5** e **+10** preenchem a quantidade em mãos. Toque em **Confirmar quantidade** para salvar. A barra superior mostra a última contagem ativa e o preço de venda. Lançamentos novos guardam o preço disponível no momento da confirmação.
